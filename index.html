@@ -442,6 +442,25 @@
                                 `).join('')}
                             </div>
                         </div>
+                        // ------ Contribution Section ------
+                        
+                        <div id="terminal-container" class="mt-12 w-full max-w-2xl mx-auto bg-black border border-[var(--border-color)] rounded-md overflow-hidden font-mono text-sm shadow-2xl">
+                            <div class="bg-[var(--secondary-bg)] px-4 py-2 border-b border-[var(--border-color)] flex justify-between items-center">
+                                <span>system_terminal.exe</span>
+                                <div class="flex space-x-2">
+                                    <div class="w-3 h-3 bg-red-500 rounded-full"></div>
+                                    <div class="w-3 h-3 bg-yellow-500 rounded-full"></div>
+                                    <div class="w-3 h-3 bg-green-500 rounded-full"></div>
+                                </div>
+                            </div>
+                            <div id="terminal-body" class="p-4 h-48 overflow-y-auto text-left">
+                                <div class="text-[var(--accent-color)]">Type 'help' to see available commands.</div>
+                                <div class="flex mt-2">
+                                    <span class="mr-2">guest@moein:~$</span>
+                                    <input type="text" id="terminal-input" class="bg-transparent outline-none flex-grow border-none p-0 focus:ring-0">
+                                </div>
+                            </div>
+                        </div>
                     </div>
                 </section>
             `,
@@ -547,6 +566,7 @@
                         `).join('')}
                     </div>
                 </section>
+                
             `,
             services: `
                 <section id="services-section" class="content-section">
@@ -878,6 +898,7 @@
                         if (pageKey === 'home') {
                              this.matrixRainInstance = new MatrixRain('matrix-rain-canvas');
                              this.initCounters();
+                             this.setupTerminal();
                         }
                         if (pageKey === 'projects') {
                             this.currentPage = 1;
@@ -1192,6 +1213,108 @@
                         link.classList.add('active');
                     }
                 });
+            }
+            // Terminal Code - Contribution
+            setupTerminal() {
+                this.terminalBody = document.getElementById('terminal-body');
+                if (this.terminalBody) {
+                    // Use event delegation for the keydown event
+                    this.terminalBody.addEventListener('keydown', (e) => {
+                        if (e.target && e.target.id === 'terminal-input' && e.key === 'Enter') {
+                            e.preventDefault();
+                            const command = e.target.value.trim();
+                            this.executeTerminalCommand(command, e.target);
+                        }
+                    });
+                    
+                    const initialInput = document.getElementById('terminal-input');
+                    if(initialInput) initialInput.focus();
+
+                    // Allow clicking on the terminal body to focus the input
+                    this.terminalBody.addEventListener('click', (e) => {
+                        if (e.target.tagName !== 'A' && window.getSelection().toString() === '') {
+                            const currentInput = document.getElementById('terminal-input');
+                            if(currentInput) currentInput.focus();
+                        }
+                    });
+                }
+            }
+
+            executeTerminalCommand(command, inputElement) {
+                if (!this.terminalBody) return;
+                
+                // Replace the input element's parent with a static version of the command
+                const staticPromptLine = document.createElement('div');
+                staticPromptLine.className = 'flex mt-2';
+                staticPromptLine.innerHTML = `<span class="mr-2">guest@moein:~$</span><span class="flex-grow">${command.replace(/</g, "&lt;").replace(/>/g, "&gt;")}</span>`;
+                if(inputElement.parentElement) {
+                    inputElement.parentElement.replaceWith(staticPromptLine);
+                }
+
+                let outputHtml = '';
+                const commandLower = command.toLowerCase();
+
+                if (commandLower === 'clear') {
+                    this.terminalBody.innerHTML = ''; // Clear everything
+                } else {
+                    switch (commandLower) {
+                        case 'help':
+                            outputHtml = `
+                                <div class="text-[var(--accent-color)] mt-2">Available commands:</div>
+                                <ul class="text-[var(--text-secondary-color)] pl-4" style="list-style-type: '» ';">
+                                    <li><span class="hacker-terminal">'help'</span>    - Shows this help message.</li>
+                                    <li><span class="hacker-terminal">'about'</span>   - Navigates to the About section.</li>
+                                    <li><span class="hacker-terminal">'skills'</span>  - Navigates to the Skills section.</li>
+                                    <li><span class="hacker-terminal">'services'</span>- Navigates to the Services section.</li>
+                                    <li><span class="hacker-terminal">'projects'</span>- Navigates to the Projects section.</li>
+                                    <li><span class="hacker-terminal">'contact'</span> - Navigates to the Contact section.</li>
+                                    <li><span class="hacker-terminal">'clear'</span>   - Clears the terminal screen.</li>
+                                    <li><span class="hacker-terminal">'date'</span>    - Displays the current date.</li>
+                                    <li><span class="hacker-terminal">'whoami'</span>  - Displays user information.</li>
+                                </ul>
+                            `;
+                            break;
+                        case 'about':
+                        case 'skills':
+                        case 'services':
+                        case 'projects':
+                        case 'contact':
+                            this.navigateTo(`#${commandLower}`);
+                            outputHtml = `<div class="text-[var(--accent-color)] mt-2">Executing navigation to #${commandLower}...</div>`;
+                            break;
+                        case 'date':
+                            outputHtml = `<div class="text-[var(--text-secondary-color)] mt-2">${new Date().toString()}</div>`;
+                            break;
+                        case 'whoami':
+                            outputHtml = `<div class="text-[var(--text-secondary-color)] mt-2">guest</div>`;
+                            break;
+                        case '':
+                            break; // Do nothing if the command is empty
+                        default:
+                            outputHtml = `<div class="mt-2 text-red-400">COMMAND_NOT_FOUND: '${command.replace(/</g, "&lt;").replace(/>/g, "&gt;")}'. Type 'help' for a list of commands.</div>`;
+                            break;
+                    }
+                    if (outputHtml) {
+                        // Use insertAdjacentHTML to avoid re-rendering the whole terminal body
+                        this.terminalBody.insertAdjacentHTML('beforeend', outputHtml);
+                    }
+                }
+
+                // Add a new interactive prompt line
+                const newPromptLine = document.createElement('div');
+                newPromptLine.className = 'flex mt-2';
+                newPromptLine.innerHTML = `
+                    <span class="mr-2">guest@moein:~$</span>
+                    <input type="text" id="terminal-input" class="bg-transparent outline-none flex-grow border-none p-0 focus:ring-0" autofocus>
+                `;
+                this.terminalBody.appendChild(newPromptLine);
+                
+                const newInput = this.terminalBody.querySelector('#terminal-input:not([disabled])');
+                if (newInput) {
+                    newInput.focus();
+                }
+
+                this.terminalBody.scrollTop = this.terminalBody.scrollHeight;
             }
         }
         
